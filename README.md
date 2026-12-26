@@ -137,6 +137,7 @@ Already have the two model files? `MODELS=/path/to/folder ./install.sh`, and the
 | `GLIMMER_MASK_FREE` | 1 | compares token positions on the GPU instead of storing a large attention mask (by ApatheticMioz), same output. Saves about 700 MB of VRAM at 524288 context, less at smaller sizes. 0 turns it off |
 | `GLIMMER_CHAT_CACHE` | 1 | for several chats with a long shared system prompt: keeps them in the prompt cache so that switching between them reads less again. 0 uses llama.cpp's cache rules |
 | `SPEC_TREE_TOTAL` | 32 | with several slots: how many guesses all draft trees of one step may have together. Above 32 the kernels read the weights twice |
+| `GGML_CUDA_U4_PROMPT_BITS` | not set | `8,12,12` reads prompts about 15 % faster by rounding part of the calculation to 8 instead of 12 bits (by KarmaKomodo). `8` rounds all of it: about 30 % faster, but clearly less accurate. **Both change the output a little**, see [below](#does-it-change-the-output) |
 
 To keep chats over a restart of the server, create a private folder once with `mkdir -p -m 700 ~/.cache/glimmer-prompts`, then use
 `./run.sh --cache-disk ~/.cache/glimmer-prompts --cache-disk-max-size 6144`. Stop the server with Ctrl+C (once) and it saves them;
@@ -186,6 +187,22 @@ It is built not to, and this is what was tested:
   the real code (up to 200,000 trials per setting) found no difference from plain sampling.
 
 The same seed does not give the same text as stock llama.cpp, because random numbers are used in a different order.
+
+`GGML_CUDA_U4_PROMPT_BITS` is the exception, so it is off by default. Average KL divergence from a 16 bit reference, 10,240 tokens
+of llama.cpp's documentation and of its C++ code (measured by KarmaKomodo; my own shorter test gave the same order, with
+somewhat higher values for `8,12,12` and `8`):
+
+| | documentation | code |
+|---|---|---|
+| not set | 0.00011 | 0.00025 |
+| `8,12,12` (recommended) | 0.00040 | 0.00055 |
+| stock llama.cpp, q8_0 cache | 0.00051 | 0.00064 |
+| `8` | 0.00172 | 0.00216 |
+
+The setting is used for every batch of more than 64 tokens. With one slot, only prompts are that large and writing keeps 12 bits. With
+several slots, answers are also calculated this way while another slot reads a prompt, or when many slots write at the same time.
+Parts of the model that a LoRA adapter changes always keep 12 bits, so they do not get faster. The server log says whether the
+setting is on or was ignored because of a wrong value. Tested on the RTX 3090 only.
 
 ## Data in the patch
 
