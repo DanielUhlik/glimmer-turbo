@@ -11,8 +11,8 @@ you can run yourself. You get the normal llama.cpp server: web UI and OpenAI-com
 ## Benchmarks
 
 RTX 3090, Core i7-13700K, CachyOS Linux, 2026-12-19. The card has a mild tune (custom voltage curve, 365 W limit, memory at
-10,126 instead of 9,751 MHz) that was the same in every run, so a stock card will be a little slower in all columns. A desktop
-and a browser were open during the public test. All columns use the same llama.cpp commit, the same
+10,126 instead of 9,751 MHz) that was the same in every run. A desktop and a browser were open during the public test. Two users with an RTX 3090 and
+no desktop measured about the same total for glimmer-turbo (195 and 202 instead of 192). All columns use the same llama.cpp commit, the same
 official INT4 model and drafter files, 262,144 tokens of context with a q8_0 cache, and the sampling Meta recommends
 (temperature 1, top-p 0.95, top-k 64). Speeds are generated tokens per second, without prompt reading.
 
@@ -133,7 +133,7 @@ Already have the two model files? `MODELS=/path/to/folder ./install.sh`, and the
 | `PORT` | 8080 | |
 | `TREE` | 1 | 0 uses a plain chain of drafts instead of a tree |
 | `MODELS` | `./models` | folder of the model files |
-| `GLIMMER_ATTN_W8` | 0 | 1 uses a different attention schedule for long contexts (by ApatheticMioz), same output. Measured 1 to 4 % faster on two other RTX 3090s and 2 to 6 % slower on mine, so try both |
+| `GLIMMER_ATTN_W8` | 0 | 1 uses a different attention schedule (by ApatheticMioz), same output. It does nothing below about 7,000 tokens of context. Measured 1 to 4 % faster on two other RTX 3090s and 2 to 6 % slower on mine, so try both |
 | `GLIMMER_MASK_FREE` | 1 | compares token positions on the GPU instead of storing a large attention mask (by ApatheticMioz), same output. Saves about 700 MB of VRAM at 524288 context, less at smaller sizes. 0 turns it off |
 | `GLIMMER_CHAT_CACHE` | 1 | for several chats with a long shared system prompt: keeps them in the prompt cache so that switching between them reads less again. 0 uses llama.cpp's cache rules |
 
@@ -196,6 +196,7 @@ output layer (averages and six main directions of its hidden state). They contai
 - One request at a time gets the full speed. With `-np 2` or more the server falls back to plain drafts.
 - The fast paths are written for Muse Glimmer 1.5 INT4 with its DFlash2 drafter and a q8_0 cache. Other models and settings
   run on normal llama.cpp code.
+- Only tested with one GPU. `install.sh` builds for the first card that `nvidia-smi` lists.
 - Images and video only got a quick test (one image, one short video, both read correctly). They need Meta's `mmproj` file, which
   the installer does not download: `./run.sh --mmproj mmproj-Muse-Glimmer-1.5-30B-INT4.gguf --no-mmproj-offload`. This reads
   pictures on the CPU, which is slow (20 seconds for one image) but needs no extra VRAM.
