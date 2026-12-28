@@ -1,5 +1,5 @@
 #!/bin/sh
-# Download the two pinned GGUF files. Nothing else.
+# Download the two pinned GGUF files, plus the optional uncensored LoRA.
 # POSIX sh, curl, and sha256sum (a Kubernetes init container or a busybox image).
 #
 # Usage: fetch-models.sh [path/to/versions.env]
@@ -7,7 +7,7 @@
 #   VERSIONS is the path when no argument is given. Default: next to this script.
 #
 # Env:
-#   MODELS           directory for the two files (default /data/models)
+#   MODELS           directory for the model files (default /data/models)
 #   VERIFY_EXISTING  1 = sha256 files that are already present (default: skip them)
 set -eu
 
@@ -20,6 +20,9 @@ TARGET=Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
 TARGET_SHA=ded20b3bb3e98b9872a53e6e4c59b4b2e4c77d793c9559ac5c534d415addeb91
 DRAFT=dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
 DRAFT_SHA=f60ab6dee1087d830cea161e8b9aa0190fe4e1dd857a78caa892aa2664f461d2
+LORA=uncensored-lora.gguf
+LORA_SHA=1afe795017403bdf4c4477d555c5334e3a68da3682043f3b2a2dce2d677ef6b1
+LORA_URL=https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF/resolve/e7a89419e5ef0e888720dd2eca9c7e76fdbfb9a2/Muse-Glimmer-1.5-30B-Uncensored-LoRA.gguf
 
 if [ -f "$versions" ]; then
   # shellcheck disable=SC1090
@@ -54,9 +57,9 @@ verify() {
 fetch_one() {
   _name=$1
   _expect=$2
+  _url=${3:-$HF_BASE/$_name}
   _dest=$MODELS/$_name
   _part=$_dest.part
-  _url=$HF_BASE/$_name
 
   if [ -f "$_dest" ]; then
     if [ "${VERIFY_EXISTING:-0}" = 1 ]; then
@@ -89,4 +92,9 @@ fetch_one() {
 
 fetch_one "$TARGET" "$TARGET_SHA"
 fetch_one "$DRAFT" "$DRAFT_SHA"
+if [ -n "${LORA:-}" ]; then
+  : "${LORA_SHA:?LORA_SHA is not set}"
+  : "${LORA_URL:?LORA_URL is not set}"
+  fetch_one "$LORA" "$LORA_SHA" "$LORA_URL"
+fi
 echo "done. Models in $MODELS"
