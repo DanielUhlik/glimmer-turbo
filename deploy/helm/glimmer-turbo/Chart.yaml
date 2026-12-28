@@ -1,0 +1,8 @@
+apiVersion: v2
+name: glimmer-turbo
+description: Patched llama.cpp server for Muse Glimmer 1.5 30B
+type: application
+version: 0.1.0
+appVersion: "e922afc6e"
+sources:
+  - https://github.com/DanielUhlik/glimmer-turbo

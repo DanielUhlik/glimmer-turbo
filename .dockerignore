@@ -1,0 +1,13 @@
+.git
+.github
+llama.cpp/
+llama.cpp.tmp/
+models/
+*.gguf
+**/*.gguf
+*.deb
+**/*.deb
+build.log
+__pycache__/
+**/__pycache__/
+bench/results/
