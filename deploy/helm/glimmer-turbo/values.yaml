@@ -1,0 +1,50 @@
+# Defaults for a home node. home-gitops overrides this chart from
+# apps/Infra/glimmer-turbo/values.yaml. The bump workflow writes image.tag there.
+# The chart reads .Values.image.repository and .Values.image.tag.
+
+replicaCount: 0
+
+image:
+  repository: ghcr.io/danieluhlik/glimmer-turbo
+  tag: latest
+  pullPolicy: IfNotPresent
+
+service:
+  type: NodePort
+  port: 8080
+  nodePort: 30107
+
+data:
+  hostPath: /srv/glimmer-turbo
+  mountPath: /data
+
+models:
+  subdir: models
+
+downloadModels:
+  # Init container uses this same image (curl + fetch-models.sh). No GPU.
+  enabled: true
+
+# Passed to the server. MODELS is set from data.mountPath and models.subdir.
+# Keep PORT equal to service.port (the probes use the container port).
+env:
+  CTX: "262144"
+  TREE: "1"
+  PORT: "8080"
+  HOST: "0.0.0.0"
+  DMAX: "15"
+  LLAMA_ARG_BATCH: "1536"
+
+# Appended to llama-server after the built-in flags ("$@" on the entrypoint).
+extraArgs: []
+
+resources:
+  limits:
+    nvidia.com/gpu: 1
+
+tolerations:
+  - key: nvidia.com/gpu
+    operator: Exists
+    effect: NoSchedule
+
+nodeSelector: {}

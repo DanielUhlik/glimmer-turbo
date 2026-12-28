@@ -1,0 +1,85 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install shellcheck
+        run: sudo apt-get update && sudo apt-get install -y shellcheck
+
+      - name: shellcheck
+        run: shellcheck -x docker/*.sh
+
+      - name: hadolint
+        uses: hadolint/hadolint-action@v3.5.0
+        with:
+          dockerfile: docker/Dockerfile
+
+      - name: entrypoint flags match run.sh
+        run: |
+          set -euo pipefail
+          flags=(
+            "--spec-type draft-dflash"
+            "-ctk q8_0"
+            "-ctv q8_0"
+            "--top-k 64"
+            "--top-p 0.95"
+            "--temp 1.0"
+            "--jinja"
+            "--model-draft"
+            "--spec-draft-n-max"
+            "--chat-template-kwargs"
+            "--alias muse-glimmer-1.5-30b"
+            "-ngl 999"
+            "-ngld 999"
+            "-fa on"
+            "-np 1"
+          )
+          for flag in "${flags[@]}"; do
+            grep -qF -- "$flag" docker/entrypoint.sh || { echo "entrypoint.sh missing: $flag"; exit 1; }
+            grep -qF -- "$flag" run.sh || { echo "run.sh missing: $flag"; exit 1; }
+          done
+          grep -qF -- 'SPEC_TREE_N=32' docker/entrypoint.sh
+          grep -qF -- 'SPEC_TREE_GROW=0.01,0.5,0.8,0.1' docker/entrypoint.sh
+          grep -qF -- 'LLAMA_ARG_BATCH' docker/entrypoint.sh
+          grep -qF -- '0.0.0.0' docker/entrypoint.sh
+
+  patch-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          df -h
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Fetch llama.cpp and apply patches
+        run: docker buildx build --target patched -f docker/Dockerfile .
+
+  helm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - name: helm lint
+        run: helm lint deploy/helm/glimmer-turbo
+      - name: helm template
+        run: helm template glimmer-turbo deploy/helm/glimmer-turbo
+      - name: helm template stays valid with no replicas
+        run: |
+          helm template glimmer-turbo deploy/helm/glimmer-turbo --set replicaCount=0 \
+            | grep -E 'replicas: 0'
