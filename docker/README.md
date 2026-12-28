@@ -1,8 +1,8 @@
 # glimmer-turbo container
 
-Docker image and Helm chart for the patched llama.cpp server. The image is published to `ghcr.io/danieluhlik/glimmer-turbo`. Upstream files (`install.sh`, `run.sh`, `versions.env`, `patches/`, `README.md`) are unchanged.
+Docker image and Helm chart for the patched llama.cpp server. The image is published to `ghcr.io/danieluhlik/glimmer-turbo`. Upstream files (`install.sh`, `run.sh`, `patches/`, `README.md`) are unchanged. `versions.env` keeps the upstream model pins and adds the optional uncensored LoRA pin.
 
-The image contains `llama-server` and the two helper scripts. It does not contain the model files (about 17.6 GB). Mount them, or let `fetch-models.sh` download the two pinned files.
+The image contains `llama-server` and the two helper scripts. It does not contain the model files (about 17.6 GB). Mount them, or let `fetch-models.sh` download the two pinned files and the uncensored LoRA.
 
 The base images are `nvidia/cuda:13.2.1-devel-ubuntu24.04` and `nvidia/cuda:13.2.1-runtime-ubuntu24.04`. CUDA 13.2 is the newest toolkit the host driver 595 supports. Do not move the image to CUDA 13.5.
 
@@ -40,7 +40,7 @@ docker run --rm -v /path/to/models:/data/models \
   glimmer-turbo
 ```
 
-`fetch-models.sh` resumes a partial file, checks sha256, and skips a file that is already there. `VERIFY_EXISTING=1` also checks the sha256 of files that are already present. It downloads nothing besides those two files.
+`fetch-models.sh` resumes a partial file, checks sha256, and skips a file that is already there. `VERIFY_EXISTING=1` also checks the sha256 of files that are already present. Besides the two model files it also downloads the pinned uncensored LoRA as `uncensored-lora.gguf` (about 8.6 MB) from Hugging Face revision `e7a89419e5ef0e888720dd2eca9c7e76fdbfb9a2`. Pass that file to the server with `--lora /data/models/uncensored-lora.gguf`.
 
 ## Environment
 
@@ -68,4 +68,4 @@ helm lint deploy/helm/glimmer-turbo
 helm template glimmer-turbo deploy/helm/glimmer-turbo
 ```
 
-On the cluster, `downloadModels.enabled` runs an init container from this same image (`/opt/glimmer-turbo/fetch-models.sh`) after a `busybox` init container creates the model directory. The data volume is a hostPath, `/srv/glimmer-turbo` mounted at `/data`. The service is a NodePort on 30107. The main container requests one `nvidia.com/gpu` and tolerates that taint. Live overrides live in home-gitops at `apps/Infra/glimmer-turbo/values.yaml`.
+On the cluster, `downloadModels.enabled` runs an init container from this same image (`/opt/glimmer-turbo/fetch-models.sh`) after a `busybox` init container creates the model directory. `downloadModels.extraFiles` can list more files (`dest`, `url`, `sha256`) for a second init container that uses `curl` from the current image, so a pin can land before the next image rebuild. The data volume is a hostPath, `/srv/glimmer-turbo` mounted at `/data`. The service is a NodePort on 30107. The main container requests one `nvidia.com/gpu` and tolerates that taint. Live overrides live in home-gitops at `apps/Infra/glimmer-turbo/values.yaml`.

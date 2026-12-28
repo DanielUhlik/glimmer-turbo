@@ -24,6 +24,10 @@ models:
 downloadModels:
   # Init container uses this same image (curl + fetch-models.sh). No GPU.
   enabled: true
+  # Optional extra files fetched by a second init container (curl + sha256sum).
+  # Each item needs dest, url, and sha256. Used for the uncensored LoRA until
+  # the image's fetch-models.sh includes that pin.
+  extraFiles: []
 
 # Passed to the server. MODELS is set from data.mountPath and models.subdir.
 # Keep PORT equal to service.port (the probes use the container port).

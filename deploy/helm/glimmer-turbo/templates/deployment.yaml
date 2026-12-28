@@ -49,6 +49,59 @@ spec:
           volumeMounts:
             - name: data
               mountPath: {{ .Values.data.mountPath | quote }}
+        {{- with .Values.downloadModels.extraFiles }}
+        - name: fetch-extra-models
+          image: {{ include "glimmer-turbo.image" $ | quote }}
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          command: ["sh", "-c"]
+          args:
+            - |
+              set -eu
+              MODELS={{ include "glimmer-turbo.modelsPath" $ | quote }}
+              mkdir -p "$MODELS"
+              fetch_one() {
+                dest=$MODELS/$1
+                url=$2
+                expect=$3
+                part=$dest.part
+                if [ -f "$dest" ]; then
+                  echo "== $1 already present"
+                  return 0
+                fi
+                echo "== downloading $1"
+                attempt=1
+                while [ "$attempt" -le 5 ]; do
+                  if curl -fL -C - -o "$part" "$url"; then
+                    break
+                  fi
+                  if [ "$attempt" -eq 5 ]; then
+                    echo "error: download failed: $1" >&2
+                    exit 1
+                  fi
+                  attempt=$((attempt + 1))
+                  sleep 2
+                done
+                got=$(sha256sum "$part")
+                got=${got%% *}
+                if [ "$got" != "$expect" ]; then
+                  echo "error: $1 checksum mismatch: $dest" >&2
+                  echo "expected $expect" >&2
+                  echo "got      $got" >&2
+                  exit 1
+                fi
+                mv "$part" "$dest"
+              }
+              {{- range . }}
+              fetch_one {{ .dest | quote }} {{ .url | quote }} {{ .sha256 | quote }}
+              {{- end }}
+              echo "done. Extra models in $MODELS"
+          env:
+            - name: NVIDIA_VISIBLE_DEVICES
+              value: void
+          volumeMounts:
+            - name: data
+              mountPath: {{ $.Values.data.mountPath | quote }}
+        {{- end }}
         {{- end }}
       containers:
         - name: glimmer-turbo
