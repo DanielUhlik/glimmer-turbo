@@ -126,16 +126,16 @@ spec:
             httpGet:
               path: /health
               port: http
-            periodSeconds: 10
+            periodSeconds: 1
             timeoutSeconds: 5
-            failureThreshold: 90
+            failureThreshold: 900
           readinessProbe:
             httpGet:
               path: /health
               port: http
-            periodSeconds: 10
+            periodSeconds: 1
             timeoutSeconds: 5
-            failureThreshold: 3
+            failureThreshold: 30
           livenessProbe:
             httpGet:
               path: /health
